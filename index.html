@@ -217,13 +217,25 @@ input:not([type=checkbox]){width:100%;height:48px;border:1px solid var(--line);b
   <div id="s_mon"></div>
   <div id="s_cat"></div>
 </section>
-<p style="text-align:center;font-size:13px;color:var(--mute);margin:24px 0 0"><span id="me"></span> · <button id="logout" style="background:none;border:0;color:var(--acc);text-decoration:underline;min-height:44px;font-size:13px">Đăng xuất</button></p>
+<section class="card" id="adm" hidden><h2>Cài đặt ẩn</h2>
+  <p id="admv" style="color:var(--mute);font-size:14px;margin:4px 0 0"></p>
+  <div class="acts"><button class="ghost" type="button" id="chk" style="flex:1">Kiểm tra cập nhật</button><button class="ghost" type="button" id="rel" style="flex:1">Tải lại app</button></div>
+  <div class="acts"><button class="ghost del" type="button" id="logout" style="flex:1">Đăng xuất</button></div>
+</section>
+<p style="text-align:center;font-size:13px;color:var(--mute);margin:24px 0 0"><span id="me"></span> · <span id="ver" style="display:inline-block;min-height:44px;line-height:44px;padding:0 6px;cursor:default;-webkit-user-select:none;user-select:none">Phiên bản</span></p>
+<style>
+#upd{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:9;background:var(--band);color:#fff;border-radius:16px;padding:12px 14px;display:flex;align-items:center;gap:12px;box-shadow:0 6px 24px #0006}
+#upd[hidden]{display:none}
+#upd span{flex:1;font-size:15px}
+#upd button{height:44px;padding:0 16px;border:0;border-radius:12px;background:var(--gold);color:#0b1f4b;font-weight:700}
+</style>
+<div id="upd" hidden><span>Có bản cập nhật mới</span><button type="button" id="updgo">Cập nhật</button></div>
 </div></main>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="config.js"></script>
+<script src="config.js?v=2026.12.13-2"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -458,6 +470,37 @@ function render(){
 $("list").addEventListener("click",e=>{const b=e.target.closest(".it");if(b)startEdit(b.dataset.id)});
 setPreset("m");
 render();
+
+/* ---------- Phiên bản & cập nhật ---------- */
+const APP_V="2026.12.13-2";
+$("ver").textContent="Phiên bản "+APP_V;
+let taps=0,tapT;
+$("ver").addEventListener("click",()=>{
+  taps++;clearTimeout(tapT);tapT=setTimeout(()=>{taps=0},1500);
+  if(taps>=5){taps=0;const a=$("adm");a.hidden=!a.hidden;if(!a.hidden){$("admv").textContent="Đang dùng phiên bản "+APP_V;a.scrollIntoView({behavior:"smooth"})}}
+});
+const ssGet=k=>{try{return sessionStorage.getItem(k)}catch(e){return null}};
+const ssSet=(k,v)=>{try{sessionStorage.setItem(k,v)}catch(e){}};
+async function latestV(){
+  try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return null;const j=await r.json();return j&&j.v?String(j.v):null}catch(e){return null}
+}
+function goV(v){ssSet("ct_upd",v);location.replace(location.pathname+"?v="+encodeURIComponent(v||Date.now()))}
+let newV=null;
+async function checkUpd(manual){
+  const v=await latestV();
+  if(!v){if(manual)$("admv").textContent="Không kiểm tra được, có thể đang mất mạng.";return}
+  if(v===APP_V){$("upd").hidden=true;if(manual)$("admv").textContent="Đang dùng bản mới nhất ("+APP_V+").";return}
+  newV=v;
+  const idle=!editId&&!$("amt").value&&!$("note").value;
+  if(!manual&&idle&&ssGet("ct_upd")!==v){goV(v);return}
+  $("upd").hidden=false;
+  if(manual)$("admv").textContent="Có bản mới "+v+", bấm Cập nhật ở dưới màn hình.";
+}
+$("updgo").addEventListener("click",()=>goV(newV));
+$("chk").addEventListener("click",()=>{$("admv").textContent="Đang kiểm tra…";checkUpd(true)});
+$("rel").addEventListener("click",()=>goV(newV||APP_V));
+checkUpd(false);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")checkUpd(false)});
 
 const lmsg=t=>{$("lmsg").textContent=t};
 const CFG=window.FIREBASE_CONFIG||{};
